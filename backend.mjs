@@ -127,7 +127,7 @@ async function signedInUser(request) {
 
   return users.findOne(
     { _id: session.userId },
-    { projection: { username: 1 } }
+    { projection: { username: 1, emailVerifiedAt:1 } }
   );
 }
 
@@ -227,10 +227,44 @@ app.post(
     });
 
     response.status(201).json({
-      message: "Account created. You can now log in."
+      message: "Account created. NJIT email verification is pending."
     });
   }
 );
+app.post("/api/verify-email", limitAccountAttempts, async (request, response) => {
+  const { token } = request.body || {};
+
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
+    return response.status(400).json({
+      error: "This verification link is invalid or expired."
+    });
+  }
+
+  const now = new Date();
+  const result = await users.updateOne(
+    {
+      emailVerifiedAt: null,
+      emailVerificationTokenHash: tokenHash(token),
+      emailVerificationExpiresAt: { $gt: now }
+    },
+    {
+      $set: { emailVerifiedAt: now },
+      $unset: {
+        emailVerificationTokenHash: "",
+        emailVerificationExpiresAt: ""
+      }
+    }
+  );
+
+  if (result.modifiedCount !== 1) {
+    return response.status(400).json({
+      error: "This verification link is invalid or expired."
+    });
+  }
+
+  response.json({ message: "Your NJIT email is verified." });
+});
+
 
 // Check credentials and create a login session.
 app.post(
@@ -301,7 +335,7 @@ app.get("/api/me", async (request, response) => {
   }
 
   // Never return password hashes to the browser.
-  response.json({ username: user.username });
+  response.json({ username: user.username, emailVerified: user.emailVerfiedAt instanceof Date });
 });
 
 // Remove the session and login cookie.

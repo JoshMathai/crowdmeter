@@ -8,6 +8,7 @@ const files = {
   "/index.html": ["index.html", "text/html"],
   "/login.html": ["login.html", "text/html"],
   "/register.html": ["register.html", "text/html"],
+  "/verify.html": ["verify.html", "text/html"],
   "/style.css": ["style.css", "text/css"],
   "/app.js": ["app.js", "text/javascript"]
 };

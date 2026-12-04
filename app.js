@@ -84,7 +84,10 @@ const logoutButton = document.getElementById("logoutButton");
 if (accountStatus) {
   api("/api/me")
     .then(user => {
-      accountStatus.textContent = `Signed in as ${user.username}`;
+      accountStatus.textContent = user.emailVerified
+        ? `Signed in as ${user.username} · NJIT email verified`
+        : `Signed in as ${user.username} · NJIT email unverified`;
+
       logoutButton.hidden = false;
     })
     .catch(error => {
@@ -106,3 +109,28 @@ if (logoutButton) {
     }
   });
 }
+const verifyEmailButton = document.getElementById("verifyEmailButton");
+
+if (verifyEmailButton) {
+  const token = window.location.hash.slice(1);
+  window.history.replaceState(null, "", window.location.pathname);
+
+  if (/^[a-f0-9]{64}$/.test(token)) {
+    verifyEmailButton.disabled = false;
+
+    verifyEmailButton.addEventListener("click", async () => {
+      verifyEmailButton.disabled = true;
+
+      try {
+        const result = await api("/api/verify-email", "POST", { token });
+        message.textContent = result.message;
+      } catch (error) {
+        message.textContent = error.message;
+        verifyEmailButton.disabled = false;
+      }
+    });
+  } else {
+    message.textContent = "Open the full link from your verification email.";
+  }
+}
+
