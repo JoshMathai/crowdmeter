@@ -7,6 +7,8 @@ import {
   createHash
 } from "node:crypto";
 import { promisify } from "node:util";
+import { execFile } from "node:child_process";
+import { addCrowdRoutes } from "./crowd.mjs";
 
 // Turn Node's password-hashing function into an awaitable function.
 const deriveKey = promisify(scrypt);
@@ -16,6 +18,38 @@ app.disable("x-powered-by");
 
 // Only accept small JSON request bodies.
 app.use(express.json({ limit: "10kb" }));
+
+const auditedPaths = new Map([
+  ["/api/register", "account_registration"],
+  ["/api/login", "account_login"],
+  ["/api/logout", "account_logout"],
+  ["/api/verify-email", "email_verification"],
+  ["/api/reports", "crowd_report"]
+]);
+
+app.use((request, response, next) => {
+  const event = request.method === "POST" && auditedPaths.get(request.path);
+  if (event) {
+    response.on("finish", () => {
+      const record = { time: new Date().toISOString(), event, status: response.statusCode };
+      if (event === "account_registration" && response.statusCode === 201) {
+        record.passwordHashStored = true;
+      }
+      const line = JSON.stringify(record);
+      console.log(line);
+
+      const logHost = process.env.LOG_HOST;
+      if (logHost) {
+        execFile("logger", ["-T", "-n", logHost, "-P", "5514", "-t", "crowdmeter", "--", line],
+          { timeout: 2000 }, error => {
+            if (error) console.warn("Could not forward CrowdMeter audit event to the logging VM.");
+          });
+      }
+    });
+  }
+
+  next();
+});
 
 const origin = process.env.APP_ORIGIN;
 const secureCookie = process.env.COOKIE_SECURE === "true";
@@ -127,7 +161,7 @@ async function signedInUser(request) {
 
   return users.findOne(
     { _id: session.userId },
-    { projection: { username: 1, emailVerifiedAt:1 } }
+    { projection: { username: 1, emailVerifiedAt: 1, favoriteFacilityIds: 1 } }
   );
 }
 
@@ -223,7 +257,8 @@ app.post(
       username: cleanUsername,
       email: cleanEmail,
       passwordHash: await hashPassword(password),
-      createdAt: new Date()
+      createdAt: new Date(),
+      emailVerifiedAt: null
     });
 
     response.status(201).json({
@@ -335,7 +370,10 @@ app.get("/api/me", async (request, response) => {
   }
 
   // Never return password hashes to the browser.
-  response.json({ username: user.username, emailVerified: user.emailVerfiedAt instanceof Date });
+  response.json({
+    username: user.username,
+    emailVerified: user.emailVerifiedAt instanceof Date
+  });
 });
 
 // Remove the session and login cookie.
@@ -349,6 +387,8 @@ app.post("/api/logout", async (request, response) => {
   response.clearCookie(cookieName, cookieOptions);
   response.json({ message: "Logged out." });
 });
+
+addCrowdRoutes(app, { database, users, signedInUser });
 
 // Show useful errors without exposing database details.
 app.use((error, request, response, next) => {
