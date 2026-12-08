@@ -1,0 +1,15 @@
+[Unit]
+Description=CrowdMeter private log receiver
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -u /usr/local/bin/crowdmeter-log-receiver.py
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

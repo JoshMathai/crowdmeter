@@ -24,24 +24,25 @@
 <button id="logoutButton" type="button" hidden>Log out</button>
     <h2>Find your space. Skip the crowd.</h2>
     <p>Check campus crowd levels before heading out.</p>
-    <p>Sample data for Milestone 1.</p>
+    <p>Crowd levels are estimates based on community reports. A score of 1 means quiet and 3 means busy.</p>
 
-    <section class="spaces" aria-label="Campus facilities">
-      <article>
-        <h3>Van Houten Library</h3>
-        <p class="moderate">Moderate</p>
-      </article>
-
-      <article>
-        <h3>Campus Center Dining</h3>
-        <p class="busy">Busy</p>
-      </article>
-
-      <article>
-        <h3>Wellness and Events Center</h3>
-        <p class="quiet">Quiet</p>
-      </article>
-    </section>
+    <form id="facilitySearch" class="facility-filters">
+      <label>Search facilities
+        <input type="search" name="q" maxlength="80" placeholder="Facility name">
+      </label>
+      <label>Facility type
+        <select name="category">
+          <option value="">All types</option>
+          <option value="Library">Library</option>
+          <option value="Dining">Dining</option>
+          <option value="Recreation">Recreation</option>
+        </select>
+      </label>
+      <label class="favorites-filter"><input type="checkbox" name="favorites"> Favorites only</label>
+      <button type="submit">Search</button>
+    </form>
+    <p id="facilityMessage" role="status"></p>
+    <section id="facilityResults" class="spaces" aria-label="Campus facilities"></section>
   </main>
 
   <footer>IT 340 · CrowdMeter NJIT</footer>
